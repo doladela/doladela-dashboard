@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Doladela Dashboard</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif}
+body{background:#f5f5f5;color:#1a1a1a;min-height:100vh}
+
+/* STATUS BAR */
+#status-bar{background:#1a2535;color:#fff;padding:10px 20px;display:flex;align-items:center;justify-content:space-between;font-size:12px}
+#status-dot{width:8px;height:8px;border-radius:50%;background:#2ecc71;display:inline-block;margin-right:6px}
+#status-dot.err{background:#e74c3c}
+#status-dot.loading{background:#f39c12;animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+#last-update{color:#aaa}
+#config-btn{background:#334155;border:none;color:#fff;padding:5px 12px;border-radius:4px;cursor:pointer;font-size:11px}
+#config-btn:hover{background:#475569}
+
+/* CONFIG MODAL */
+#cfg-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:1000;align-items:center;justify-content:center}
+#cfg-overlay.show{display:flex}
+#cfg-box{background:#fff;border-radius:12px;padding:28px;width:90%;max-width:520px;box-shadow:0 20px 60px rgba(0,0,0,0.3)}
+#cfg-box h2{font-size:16px;margin-bottom:6px}
+#cfg-box p{font-size:12px;color:#666;margin-bottom:16px}
+#cfg-box input{width:100%;border:1px solid #ddd;border-radius:6px;padding:10px 12px;font-size:13px;margin-bottom:12px}
+#cfg-box input:focus{outline:none;border-color:#185FA5}
+.cfg-btns{display:flex;gap:8px;justify-content:flex-end}
+.cfg-btns button{padding:8px 18px;border-radius:6px;border:none;cursor:pointer;font-size:13px}
+#cfg-save{background:#185FA5;color:#fff}
+#cfg-save:hover{background:#0C447C}
+#cfg-cancel{background:#f1f1f1;color:#333}
+
+/* MAIN LAYOUT */
+#app{padding:16px}
+#loading{text-align:center;padding:60px;color:#666;font-size:14px}
+#error-msg{background:#fff0f0;border:1px solid #f5c6c6;border-radius:8px;padding:20px;margin:20px;color:#c0392b;font-size:13px;line-height:1.6}
+
+/* NAV */
+.nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:24px}
+.t{padding:7px 16px;border-radius:6px;font-size:12px;font-weight:500;cursor:pointer;border:.5px solid #ddd;color:#666;background:#fff}
+.t.on{background:#1a2535;color:#fff;border-color:transparent}
+.subnav{display:flex;gap:0;margin-bottom:24px;border:.5px solid #ddd;border-radius:8px;overflow:hidden;width:fit-content}
+.st{padding:7px 20px;font-size:12px;font-weight:500;cursor:pointer;border:none;border-right:.5px solid #ddd;color:#666;background:#fff}
+.st:last-child{border-right:none}
+.st.on{background:#1a2535;color:#fff}
+.sec{display:none}.sec.on{display:block}
+
+/* DIVIDER */
+.divider{display:flex;align-items:center;gap:12px;margin:24px 0 16px}
+.divider-line{flex:1;height:1px;background:#e5e7eb}
+.divider-label{font-size:10px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:#9ca3af;white-space:nowrap}
+
+/* PANEL */
+.panel{background:#fff;border:.5px solid #e5e7eb;border-radius:12px;padding:22px 24px;margin-bottom:18px}
+.panel-hdr{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px}
+.panel-hdr-left{display:flex;align-items:center;gap:12px}
+.panel-icon{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;font-weight:500}
+.panel-title{font-size:15px;font-weight:500;color:#111;line-height:1.3}
+.panel-sub{font-size:11px;color:#9ca3af;margin-top:2px}
+.panel-year{font-size:11px;color:#9ca3af;font-weight:500}
+
+/* 4-COL CHARTS */
+.c4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-bottom:18px}
+.ch-lbl{font-size:10px;font-weight:500;text-transform:uppercase;letter-spacing:.06em;color:#9ca3af;text-align:center;margin-bottom:8px}
+.ch-box{position:relative}
+
+/* KPI STRIP */
+.kpi-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding-top:16px;border-top:1px solid #f3f4f6}
+.kpi{padding:12px 14px;border-radius:8px;background:#f9fafb}
+.kpi-lbl{font-size:10px;color:#9ca3af;text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px}
+.kpi-val{font-size:18px;font-weight:500;color:#111}
+.kpi-val.pos{color:#0F6E56}
+
+/* SEGMENT */
+.seg-wrap{border:.5px solid #e5e7eb;border-radius:12px;overflow:hidden;margin-bottom:18px}
+.seg-mp{padding:22px 24px 0}
+.seg-pf{margin:16px 18px 18px;border-radius:8px;background:#f9fafb;padding:16px 18px}
+.seg-pf-row{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+
+/* CATEGORY GRID */
+.cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px}
+.cat-card{background:#fff;border-radius:12px;overflow:hidden;border:.5px solid #e5e7eb}
+.cat-card-top{padding:12px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:.5px solid #e5e7eb}
+.cat-card-name{font-size:13px;font-weight:500;color:#111}
+.badge{font-size:10px;font-weight:500;padding:3px 10px;border-radius:20px}
+.b-mp{background:#FFF3E0;color:#854F0B}
+.b-pf{background:#E3F0FF;color:#0C447C}
+.cat-card-body{padding:16px}
+.tip-section{margin-top:16px;padding-top:16px;border-top:1.5px dashed #e5e7eb}
+.tip-section-lbl{font-size:10px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:#9ca3af;margin-bottom:12px}
+.tip-card{border-radius:8px;padding:12px 14px;margin-bottom:10px}
+.tip-card:last-child{margin-bottom:0}
+.tc-z{background:#EBF4FF;border:.5px solid #B5D4F4}
+.tc-p{background:#FFF8EC;border:.5px solid #FAC775}
+.tc-l{background:#F4F3F0;border:.5px solid #D3D1C7}
+.tip-top{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.tip-badge{font-size:10px;font-weight:500;padding:3px 10px;border-radius:20px}
+.tb-z{background:#B5D4F4;color:#042C53}
+.tb-p{background:#FAC775;color:#412402}
+.tb-l{background:#D3D1C7;color:#2C2C2A}
+.c3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.tip-kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.tip-kv{background:rgba(255,255,255,0.7);border-radius:6px;padding:7px 8px;text-align:center}
+.tip-kvl{font-size:9px;color:#9ca3af;text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}
+.tip-kvv{font-size:13px;font-weight:500;color:#111}
+.no-act{padding:24px;text-align:center;font-size:12px;color:#9ca3af}
+.accent-mp{border-left:3px solid #BA7517}
+.accent-pf{border-left:3px solid #185FA5}
+</style>
+</head>
+<body>
+
+<!-- STATUS BAR -->
+<div id="status-bar">
+  <div>
+    <span id="status-dot" class="loading"></span>
+    <span id="status-txt">Se încarcă datele...</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px">
+    <span id="last-update"></span>
+    <button id="config-btn" onclick="openConfig()">⚙ Configurare URL</button>
+  </div>
+</div>
+
+<!-- CONFIG MODAL -->
+<div id="cfg-overlay">
+  <div id="cfg-box">
+    <h2>Configurare URL date</h2>
+    <p>Introdu linkul public al fișierului <strong>data.json</strong> de pe SharePoint.<br>
+    Linkul trebuie să înceapă cu <code>https://</code> și să fie setat pe "Anyone with the link can view".</p>
+    <input type="text" id="cfg-url" placeholder="https://doladelacompany.sharepoint.com/:u:/s/..." />
+    <div class="cfg-btns">
+      <button id="cfg-cancel" onclick="closeConfig()">Anulează</button>
+      <button id="cfg-save" onclick="saveConfig()">Salvează și reîncarcă</button>
+    </div>
+  </div>
+</div>
+
+<div id="app">
+  <div id="loading">⏳ Se încarcă datele din SharePoint...</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+// ── CONFIGURARE URL ────────────────────────────────────────
+const DEFAULT_URL = 'https://doladelacompany.sharepoint.com/:u:/s/comm/IQA8F3IOJmt0R6GUFa8YJ2kBAVINrd3s-_hBIQXLINCdXAU?e=q58hNW';
+
+function getUrl(){return localStorage.getItem('doladela_json_url')||DEFAULT_URL;}
+function openConfig(){
+  document.getElementById('cfg-url').value=getUrl();
+  document.getElementById('cfg-overlay').classList.add('show');
+}
+function closeConfig(){document.getElementById('cfg-overlay').classList.remove('show');}
+function saveConfig(){
+  const url=document.getElementById('cfg-url').value.trim();
+  if(!url){alert('Introdu un URL valid.');return;}
+  localStorage.setItem('doladela_json_url',url);
+  closeConfig();
+  loadData();
+}
+
+// ── CONSTANTE ─────────────────────────────────────────────
+const YRS=["'23","'24","'25"];
+const YEARS=[2023,2024,2025];
+const COL={MP:'#BA7517',PF:'#185FA5',AP:'#0F6E56',CLI:'#888780',Z:'#185FA5',P:'#BA7517',L:'#888780'};
+const AG_COL={'Matei M.A.':'#185FA5','Gheorghiu F.':'#0F6E56','Soare C.M.':'#534AB7','Constantinescu B.':'#993C1D','Serban M.M.':'#BA7517','Botezatu M.T.':'#888780'};
+const MP_CATS=['Rulou','Tablă lisă','Fasie'];
+const PF_CATS=['Profil PZ','Profile Grele','Tablă cutată','Abkant','Șipca','Coame'];
+
+// Mapare Grupa → Categorie
+const GRUPA_CAT={
+  'RULOURI ZINCATE (RZ)':'Rulou','RULOURI PREVOPSITE (RZP)':'Rulou','RULOURI LBR(LBR)':'Rulou',
+  'TABLA LISA ZINCATA (TZL)':'Tablă lisă','TABLA PREVOPSITA LISA (TVL)':'Tablă lisă','TABLA NEAGRA LISA (TNL)':'Tablă lisă',
+  'FASIATA LBZ (FLBZ)':'Fasie','FASIATA PREVOPSITA (FZP)':'Fasie','FASIATA LBR (FLBR)':'Fasie',
+  'PROFILE ZINCATE (PZ)':'Profil PZ','PROFILE ZINCATE B (PZ)':'Profil PZ',
+  'PROFIL ZINCAT TIP Z (PZZ)':'Profile Grele','PROFIL ZINCAT TIP C (PZC)':'Profile Grele','PROFIL PERFORAT (PPR)':'Profile Grele',
+  'TABLA ZINCATA CUTATA (TZC)':'Tablă cutată','TABLA PREVOPSITA CUTATA (TVC)':'Tablă cutată','TABLA NEAGRA CUTATA (TNC)':'Tablă cutată',
+  'PROFILE APKANT LBR 3M (PAN)':'Abkant','PROFILE APKANT LBZ 3M (PAZ)':'Abkant','PROFILE APKANT LBZ 6M (PAZ)':'Abkant','PROFILE APKANT PREVOPSITE 3M (PAV)':'Abkant',
+  'SIPCA ZINCATA (SZ)':'Șipca','SIPCI PREVOPSITE (SP)':'Șipca','SIPCA LBR (SN)':'Șipca',
+  'COAME ZINCATE (CCZ)':'Coame','COAME PREVOPSITE (CCP)':'Coame','COAMA LISA ZINCATA (CLZ)':'Coame','COAMA LISA PREVOPSITA (CLP)':'Coame',
+};
+const GRUPA_TIP={
+  'RULOURI ZINCATE (RZ)':'Zincat','RULOURI PREVOPSITE (RZP)':'PPGI','RULOURI LBR(LBR)':'LBR',
+  'TABLA LISA ZINCATA (TZL)':'Zincat','TABLA PREVOPSITA LISA (TVL)':'PPGI','TABLA NEAGRA LISA (TNL)':'LBR',
+  'FASIATA LBZ (FLBZ)':'Zincat','FASIATA PREVOPSITA (FZP)':'PPGI','FASIATA LBR (FLBR)':'LBR',
+  'PROFILE ZINCATE (PZ)':'Zincat','PROFILE ZINCATE B (PZ)':'Zincat',
+  'TABLA ZINCATA CUTATA (TZC)':'Zincat','TABLA PREVOPSITA CUTATA (TVC)':'PPGI','TABLA NEAGRA CUTATA (TNC)':'LBR',
+  'PROFILE APKANT LBR 3M (PAN)':'LBR','PROFILE APKANT LBZ 3M (PAZ)':'Zincat','PROFILE APKANT LBZ 6M (PAZ)':'Zincat','PROFILE APKANT PREVOPSITE 3M (PAV)':'PPGI',
+  'SIPCA ZINCATA (SZ)':'Zincat','SIPCI PREVOPSITE (SP)':'PPGI','SIPCA LBR (SN)':'LBR',
+};
+const MP_GRUPE=new Set(Object.keys(GRUPA_CAT).filter(g=>MP_CATS.includes(GRUPA_CAT[g])));
+const PF_GRUPE=new Set(Object.keys(GRUPA_CAT).filter(g=>PF_CATS.includes(GRUPA_CAT[g])));
+
+// ── PROCESARE DATE ─────────────────────────────────────────
+function excelDateToYear(v){
+  if(!v)return null;
+  const n=parseFloat(v);
+  if(isNaN(n))return null;
+  // Excel serial date → JS date
+  const d=new Date((n-25569)*86400*1000);
+  return d.getFullYear();
+}
+
+function processRows(rows){
+  // Filtrare: doar VFV, doar grupe cu adaos definit
+  const valid=rows.filter(r=>{
+    const tip=(r['Tip document']||'').trim();
+    const grupa=(r['Grupa Articol']||'').trim();
+    const adaos=parseFloat(r['Adaos']);
+    return tip==='VFV' && grupa && GRUPA_CAT[grupa] && !isNaN(adaos);
+  });
+
+  // Structura goala
+  const mk=()=>({tone:{2023:0,2024:0,2025:0},adaos:{2023:0,2024:0,2025:0},cost:{2023:0,2024:0,2025:0},ncli:{2023:new Set(),2024:new Set(),2025:new Set()}});
+
+  const firma={_TOTAL:mk(),_MP:mk(),_PF:mk()};
+  const agents={};
+
+  valid.forEach(r=>{
+    const yr=excelDateToYear(r['Data document']);
+    if(!YEARS.includes(yr))return;
+
+    const kg=parseFloat(r['CantitateKg'])||0;
+    const adaos=parseFloat(r['Adaos'])||0;
+    const val=parseFloat(r['Valoare in valuta de baza'])||0;
+    const cost=val-adaos;
+    const grupa=(r['Grupa Articol']||'').trim();
+    const cat=GRUPA_CAT[grupa];
+    const tip=GRUPA_TIP[grupa];
+    const agent=(r['Agent de vanzare']||'').trim();
+    const client=(r['Nume client']||'').trim();
+    const isMP=MP_GRUPE.has(grupa);
+    const isPF=PF_GRUPE.has(grupa);
+
+    // FIRMA
+    const addTo=(obj)=>{
+      obj.tone[yr]+=kg/1000;
+      obj.adaos[yr]+=adaos;
+      obj.cost[yr]+=cost;
+      if(client)obj.ncli[yr].add(client);
+    };
+    addTo(firma._TOTAL);
+    if(isMP)addTo(firma._MP);
+    if(isPF)addTo(firma._PF);
+
+    // Categoria firma
+    if(cat){
+      if(!firma[cat])firma[cat]={_tot:mk()};
+      addTo(firma[cat]._tot);
+      if(tip){
+        if(!firma[cat][tip])firma[cat][tip]=mk();
+        addTo(firma[cat][tip]);
+      }
+    }
+
+    // AGENT
+    if(agent){
+      if(!agents[agent])agents[agent]={_TOTAL:mk(),_MP:mk(),_PF:mk()};
+      addTo(agents[agent]._TOTAL);
+      if(isMP)addTo(agents[agent]._MP);
+      if(isPF)addTo(agents[agent]._PF);
+      if(cat){
+        if(!agents[agent][cat])agents[agent][cat]={_tot:mk()};
+        addTo(agents[agent][cat]._tot);
+      }
+    }
+  });
+
+  // Calculez adaosP si convertesc Set → count
+  const finalize=(obj)=>{
+    YEARS.forEach(y=>{
+      obj.adaosP={...obj.adaosP||{}};
+      obj.adaosP[y]=obj.cost[y]>0?parseFloat(((obj.adaos[y]/obj.cost[y])*100).toFixed(1)):0;
+      obj.ncli[y]=obj.ncli[y].size||obj.ncli[y];
+      obj.tone[y]=parseFloat(obj.tone[y].toFixed(1));
+    });
+    delete obj.cost;
+  };
+
+  const walkObj=(o)=>{
+    Object.values(o).forEach(v=>{
+      if(v&&typeof v==='object'&&'tone'in v){finalize(v);walkObj(v);}
+      else if(v&&typeof v==='object'){walkObj(v);}
+    });
+  };
+  walkObj(firma);
+  walkObj(agents);
+
+  return{firma,agents};
+}
+
+// ── LOAD DATA ──────────────────────────────────────────────
+let FIRMA={}, AG={};
+
+async function loadData(){
+  setStatus('loading','Se încarcă datele...');
+  document.getElementById('app').innerHTML='<div id="loading">⏳ Se încarcă datele din SharePoint...</div>';
+
+  const url=getUrl();
+  // SharePoint share link → download direct
+  let fetchUrl=url;
+  // Convert sharing URL to direct download
+  if(url.includes('sharepoint.com')&&url.includes(':u:')){
+    fetchUrl=url.replace('/:u:/','/download?share=').replace('?e=','&e=');
+  }
+
+  try{
+    const res=await fetch(fetchUrl,{headers:{'Accept':'application/json, text/plain, */*'}});
+    if(!res.ok)throw new Error(`HTTP ${res.status}`);
+    const text=await res.text();
+    let rows;
+    try{rows=JSON.parse(text);}
+    catch(e){
+      // Poate e wrapat in {value:[...]}
+      const m=text.match(/"value"\s*:\s*(\[[\s\S]*\])/);
+      if(m)rows=JSON.parse(m[1]);
+      else throw new Error('Format JSON necunoscut');
+    }
+    if(!Array.isArray(rows))rows=rows.value||[];
+
+    const {firma,agents}=processRows(rows);
+    FIRMA=firma; AG=agents;
+
+    setStatus('ok',`${rows.length} rânduri încărcate`);
+    document.getElementById('last-update').textContent='Actualizat: '+new Date().toLocaleTimeString('ro-RO');
+    buildUI();
+  }catch(err){
+    setStatus('err','Eroare la încărcare');
+    document.getElementById('app').innerHTML=`<div id="error-msg">
+      <strong>Nu s-a putut încărca data.json</strong><br><br>
+      Eroare: ${err.message}<br><br>
+      <strong>Soluții:</strong><br>
+      1. Verifică că linkul din configurare este corect<br>
+      2. Verifică că fișierul data.json este setat pe "Anyone with the link can view"<br>
+      3. Apasă <strong>⚙ Configurare URL</strong> sus și reintrodu linkul<br><br>
+      <button onclick="openConfig()" style="background:#185FA5;color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer">Configurează URL</button>
+      <button onclick="loadData()" style="background:#f1f1f1;color:#333;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;margin-left:8px">Încearcă din nou</button>
+    </div>`;
+  }
+}
+
+function setStatus(state,msg){
+  const dot=document.getElementById('status-dot');
+  const txt=document.getElementById('status-txt');
+  dot.className=state==='ok'?'':'err loading'.includes(state)?state:'';
+  if(state==='ok'){dot.style.background='#2ecc71';dot.style.animation='none';}
+  else if(state==='err'){dot.style.background='#e74c3c';dot.style.animation='none';}
+  else{dot.style.background='#f39c12';dot.style.animation='pulse 1s infinite';}
+  txt.textContent=msg;
+}
+
+// ── FORMATTERS ────────────────────────────────────────────
+const fT=v=>v>=1000?(v/1000).toFixed(1)+' K t':v.toFixed(1)+' t';
+const fA=v=>{const a=Math.abs(v);return a>=1000000?(v/1000000).toFixed(2)+' M':a>=1000?(v/1000).toFixed(0)+' K':v.toFixed(0);};
+const fC=v=>v+' cli';
+const a3=d=>YEARS.map(y=>d[y]??0);
+const yoy=a=>a.map((v,i)=>{if(i===0||!a[i-1]||a[i-1]===0)return null;return((v-a[i-1])/Math.abs(a[i-1]))*100;});
+
+// ── PLUGINS ───────────────────────────────────────────────
+const barPlugin={id:'barLbl',afterDatasetsDraw(c){
+  if(c.config.type!=='bar')return;
+  const ctx=c.ctx;
+  c.data.datasets.forEach((ds,di)=>{
+    if(!ds._p&&!ds._v)return;
+    c.getDatasetMeta(di).data.forEach((el,i)=>{
+      const p=ds._p?.[i],v=ds._v?.[i];
+      const h=Math.abs(el.base-el.y);
+      if(p!=null){
+        const up=p>=0;
+        ctx.save();ctx.font='500 9px sans-serif';
+        ctx.fillStyle=up?'#0F6E56':'#A32D2D';
+        ctx.textAlign='center';ctx.textBaseline='bottom';
+        ctx.fillText((up?'+':'')+p.toFixed(0)+'%',el.x,el.y-2);
+        ctx.restore();
+      }
+      if(v!=null&&h>20){
+        ctx.save();ctx.font='500 9px sans-serif';
+        ctx.fillStyle='rgba(255,255,255,0.95)';
+        ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.fillText(v,el.x,el.y+h/2);
+        ctx.restore();
+      }
+    });
+  });
+}};
+const linePlugin={id:'lineLbl',afterDatasetsDraw(c){
+  if(c.config.type!=='line')return;
+  const ctx=c.ctx;
+  c.data.datasets.forEach((ds,di)=>{
+    c.getDatasetMeta(di).data.forEach((pt,i)=>{
+      const v=ds.data[i];if(!v&&v!==0)return;
+      ctx.save();ctx.font='500 9px sans-serif';
+      ctx.fillStyle=COL.AP;ctx.textAlign='center';ctx.textBaseline='bottom';
+      ctx.fillText(v.toFixed(1)+'%',pt.x,pt.y-5);
+      ctx.restore();
+    });
+  });
+}};
+Chart.register(barPlugin,linePlugin);
+const chs={};
+
+function mkBar(id,d,col,fmt,h){
+  const el=document.getElementById(id);if(!el)return;
+  if(chs[id])chs[id].destroy();
+  const data=a3(d);
+  chs[id]=new Chart(el,{type:'bar',
+    data:{labels:YRS,datasets:[{data,backgroundColor:col+'CC',borderColor:col,borderWidth:0,borderRadius:4,_p:yoy(data),_v:data.map(v=>fmt(v))}]},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,
+      layout:{padding:{top:20,left:2,right:2,bottom:0}},
+      plugins:{legend:{display:false},barLbl:{},tooltip:{callbacks:{label:c=>fmt(c.parsed.y)}}},
+      scales:{x:{grid:{display:false},ticks:{font:{size:11},color:'#9ca3af'}},y:{display:false}}}});
+}
+function mkLine(id,d,col,h){
+  const el=document.getElementById(id);if(!el)return;
+  if(chs[id])chs[id].destroy();
+  const data=a3(d);
+  chs[id]=new Chart(el,{type:'line',
+    data:{labels:YRS,datasets:[{data,borderColor:col,backgroundColor:col+'18',borderWidth:2.5,fill:true,tension:.4,pointRadius:5,pointHoverRadius:7,pointBackgroundColor:col}]},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,
+      layout:{padding:{top:20,left:2,right:2,bottom:0}},
+      plugins:{legend:{display:false},lineLbl:{},tooltip:{callbacks:{label:c=>c.parsed.y.toFixed(1)+'%'}}},
+      scales:{x:{grid:{display:false},ticks:{font:{size:11},color:'#9ca3af'}},y:{display:false}}}});
+}
+
+// ── HTML BUILDERS ─────────────────────────────────────────
+function kpi(d,fs=18){
+  const yr=2025;
+  return`<div class="kpi-strip">
+    <div class="kpi"><div class="kpi-lbl">Tone 2025</div><div class="kpi-val" style="font-size:${fs}px">${fT(d.tone[yr]??0)}</div></div>
+    <div class="kpi"><div class="kpi-lbl">Adaos RON 2025</div><div class="kpi-val" style="font-size:${fs}px">${fA(d.adaos[yr]??0)}</div></div>
+    <div class="kpi"><div class="kpi-lbl">Adaos % 2025</div><div class="kpi-val pos" style="font-size:${fs}px">${(d.adaosP[yr]??0).toFixed(1)}%</div></div>
+    <div class="kpi"><div class="kpi-lbl">Clienți 2025</div><div class="kpi-val" style="font-size:${fs}px">${d.ncli[yr]??0}</div></div>
+  </div>`;
+}
+function c4(id,h){
+  return`<div class="c4">
+    <div class="ch-col"><div class="ch-lbl">Tone</div><div class="ch-box" style="height:${h}px"><canvas id="${id}t"></canvas></div></div>
+    <div class="ch-col"><div class="ch-lbl">Adaos RON</div><div class="ch-box" style="height:${h}px"><canvas id="${id}a"></canvas></div></div>
+    <div class="ch-col"><div class="ch-lbl">Adaos %</div><div class="ch-box" style="height:${h}px"><canvas id="${id}ap"></canvas></div></div>
+    <div class="ch-col"><div class="ch-lbl">Nr. clienți</div><div class="ch-box" style="height:${h}px"><canvas id="${id}c"></canvas></div></div>
+  </div>`;
+}
+function sched(id,d,col,h){
+  setTimeout(()=>{mkBar(id+'t',d.tone,col,fT,h);mkBar(id+'a',d.adaos,col,fA,h);mkLine(id+'ap',d.adaosP,COL.AP,h);mkBar(id+'c',d.ncli,COL.CLI,fC,h);},30);
+}
+function tipCard(pre,tip,d){
+  const ccls={Zincat:'tc-z',PPGI:'tc-p',LBR:'tc-l'}[tip];
+  const bcls={Zincat:'tb-z',PPGI:'tb-p',LBR:'tb-l'}[tip];
+  const p=pre+'_'+tip;
+  return`<div class="tip-card ${ccls}">
+    <div class="tip-top"><span class="tip-badge ${bcls}">${tip}</span></div>
+    <div class="c3">
+      <div><div class="ch-lbl" style="font-size:9px">Tone</div><div class="ch-box" style="height:70px"><canvas id="${p}t"></canvas></div></div>
+      <div><div class="ch-lbl" style="font-size:9px">Adaos RON</div><div class="ch-box" style="height:70px"><canvas id="${p}a"></canvas></div></div>
+      <div><div class="ch-lbl" style="font-size:9px">Adaos %</div><div class="ch-box" style="height:70px"><canvas id="${p}ap"></canvas></div></div>
+    </div>
+    <div class="tip-kpi">
+      <div class="tip-kv"><div class="tip-kvl">Tone 25</div><div class="tip-kvv">${fT(d.tone[2025]??0)}</div></div>
+      <div class="tip-kv"><div class="tip-kvl">Adaos RON</div><div class="tip-kvv">${fA(d.adaos[2025]??0)}</div></div>
+      <div class="tip-kv"><div class="tip-kvl">Adaos %</div><div class="tip-kvv" style="color:#0F6E56">${(d.adaosP[2025]??0).toFixed(1)}%</div></div>
+    </div>
+  </div>`;
+}
+function schedTip(pre,tip,d){
+  const col={Zincat:COL.Z,PPGI:COL.P,LBR:COL.L}[tip];
+  const p=pre+'_'+tip;
+  setTimeout(()=>{mkBar(p+'t',d.tone,col,fT,70);mkBar(p+'a',d.adaos,col,fA,70);mkLine(p+'ap',d.adaosP,COL.AP,70);},30);
+}
+function catCard(cat,d,isMP,pre){
+  if(!d)return`<div class="cat-card"><div class="cat-card-top"><span class="cat-card-name">${cat}</span></div><div class="no-act">Fără activitate</div></div>`;
+  const col=isMP?COL.MP:COL.PF;const tot=d._tot;
+  const tips=['Zincat','PPGI','LBR'].filter(t=>d[t]&&Object.values(d[t].tone).some(v=>v>0));
+  const tipHtml=tips.length?`<div class="tip-section"><div class="tip-section-lbl">Tip material</div>${tips.map(t=>tipCard(pre,t,d[t])).join('')}</div>`:'';
+  return`<div class="cat-card ${isMP?'accent-mp':'accent-pf'}">
+    <div class="cat-card-top"><span class="cat-card-name">${cat}</span><span class="badge ${isMP?'b-mp':'b-pf'}">${isMP?'MP · Semifabricat':'Produs finit'}</span></div>
+    <div class="cat-card-body">${c4(pre+'T',90)}${kpi(tot,14)}${tipHtml}</div>
+  </div>`;
+}
+function schedCat(cat,d,pre){
+  if(!d)return;
+  const col=MP_CATS.includes(cat)?COL.MP:COL.PF;const tot=d._tot;
+  setTimeout(()=>{mkBar(pre+'Tt',tot.tone,col,fT,90);mkBar(pre+'Ta',tot.adaos,col,fA,90);mkLine(pre+'Tap',tot.adaosP,COL.AP,90);mkBar(pre+'Tc',tot.ncli,COL.CLI,fC,90);},30);
+  ['Zincat','PPGI','LBR'].forEach(t=>{if(d[t]&&Object.values(d[t].tone).some(v=>v>0))schedTip(pre,t,d[t]);});
+}
+
+// ── BUILD UI ──────────────────────────────────────────────
+function buildUI(){
+  const app=document.getElementById('app');
+  const agentList=Object.keys(AG).sort();
+  const TABS=['firma',...agentList];
+
+  app.innerHTML=`<div class="nav" id="nav"></div><div id="area"></div>`;
+  const navEl=document.getElementById('nav');
+  TABS.forEach((id,i)=>{
+    const b=document.createElement('button');
+    b.className='t'+(i===0?' on':'');
+    b.textContent=id==='firma'?'Total firmă':id;
+    b.onclick=()=>{document.querySelectorAll('.t').forEach(x=>x.classList.remove('on'));b.classList.add('on');render(id);};
+    navEl.appendChild(b);
+  });
+  render('firma');
+}
+
+function render(id){
+  const area=document.getElementById('area');
+  const isAg=id!=='firma';
+  const col=isAg?(AG_COL[id]||'#444'):'#2C2C2A';
+  const src=isAg?AG[id]:FIRMA;
+  if(!src){area.innerHTML='<div style="padding:40px;text-align:center;color:#999">Fără date pentru această selecție.</div>';return;}
+  const tot=src._TOTAL||src;
+  const mp=src._MP||{tone:{2023:0,2024:0,2025:0},adaos:{2023:0,2024:0,2025:0},adaosP:{2023:0,2024:0,2025:0},ncli:{2023:0,2024:0,2025:0}};
+  const pf=src._PF||{tone:{2023:0,2024:0,2025:0},adaos:{2023:0,2024:0,2025:0},adaosP:{2023:0,2024:0,2025:0},ncli:{2023:0,2024:0,2025:0}};
+
+  area.innerHTML=`
+  <div class="subnav">
+    <button class="st on" onclick="showSub('n1',this)">Nivel 1 — Segment</button>
+    <button class="st" onclick="showSub('n2',this)">Nivel 2 + 3 — Categorie &amp; material</button>
+  </div>
+  <div id="sub-n1" class="sec on"></div>
+  <div id="sub-n2" class="sec"></div>`;
+
+  const bgIcon=col+'18';
+  document.getElementById('sub-n1').innerHTML=`
+  <div class="panel">
+    <div class="panel-hdr">
+      <div class="panel-hdr-left">
+        <div class="panel-icon" style="background:${bgIcon};color:${col}">${isAg?id.split(' ').map(w=>w[0]).join('').slice(0,2):'DO'}</div>
+        <div>
+          <div class="panel-title">${isAg?id:'Total firmă Doladela'}</div>
+          <div class="panel-sub">${isAg?'Evoluție agent 2023 – 2025':'Toate categoriile · Toți agenții · 2023 – 2025'}</div>
+        </div>
+      </div>
+      <div class="panel-year">2023 · 2024 · 2025</div>
+    </div>
+    ${c4('TOT',140)}${kpi(tot,20)}
+  </div>
+  <div class="divider"><div class="divider-line"></div><div class="divider-label">Segment</div><div class="divider-line"></div></div>
+  <div class="seg-wrap">
+    <div class="seg-mp">
+      <div class="panel-hdr" style="margin-bottom:16px">
+        <div class="panel-hdr-left">
+          <div class="panel-icon" style="background:#FFF3E0;color:#854F0B">MP</div>
+          <div><div class="panel-title">Materie primă &amp; Semifabricat</div><div class="panel-sub">Rulouri · Tablă lisă · Fasie</div></div>
+        </div>
+      </div>
+      ${c4('N1MP',130)}${kpi(mp,18)}
+    </div>
+    <div class="seg-pf">
+      <div class="seg-pf-row">
+        <div class="panel-icon" style="background:#E3F0FF;color:#0C447C;width:32px;height:32px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:500;flex-shrink:0">PF</div>
+        <div><div style="font-size:13px;font-weight:500">Produse finite</div><div style="font-size:11px;color:#9ca3af">Profile PZ · Abkant · Șipci · TZC · Profile grele</div></div>
+      </div>
+      ${c4('N1PF',130)}${kpi(pf,18)}
+    </div>
+  </div>`;
+
+  sched('TOT',tot,col,140);
+  sched('N1MP',mp,COL.MP,130);
+  sched('N1PF',pf,COL.PF,130);
+
+  const n2=document.getElementById('sub-n2');
+  const mpC=MP_CATS.filter(c=>src[c]);
+  const pfC=PF_CATS.filter(c=>src[c]);
+  let h='';
+  if(mpC.length){
+    h+=`<div class="divider" style="margin-top:0"><div class="divider-line"></div><div class="divider-label">Materie primă &amp; Semifabricat</div><div class="divider-line"></div></div><div class="cat-grid">`;
+    mpC.forEach(c=>{const p=(id+c).replace(/\W/g,'_');h+=catCard(c,src[c],true,p);});
+    h+='</div>';
+  }
+  if(pfC.length){
+    h+=`<div class="divider"><div class="divider-line"></div><div class="divider-label">Produse finite</div><div class="divider-line"></div></div><div class="cat-grid">`;
+    pfC.forEach(c=>{const p=(id+c).replace(/\W/g,'_');h+=catCard(c,src[c],false,p);});
+    h+='</div>';
+  }
+  if(!h)h='<div style="padding:40px;text-align:center;color:#999">Fără date pe categorii pentru această selecție.</div>';
+  n2.innerHTML=h;
+  [...mpC,...pfC].forEach(c=>schedCat(c,src[c],(id+c).replace(/\W/g,'_')));
+}
+
+function showSub(s,btn){
+  document.querySelectorAll('.st').forEach(e=>e.classList.remove('on'));
+  document.querySelectorAll('.sec').forEach(e=>e.classList.remove('on'));
+  btn.classList.add('on');
+  document.getElementById('sub-'+s).classList.add('on');
+}
+
+// ── START ──────────────────────────────────────────────────
+loadData();
+// Auto-refresh la 5 minute
+setInterval(loadData, 5*60*1000);
+</script>
+</body>
+</html>
